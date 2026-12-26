@@ -1,47 +1,42 @@
 <div align="center">
-  <img src="assets/icon.png" width="128" height="128" alt="NotchPulse Icon" />
+  <img src="assets/icon.png" width="112" height="112" alt="NotchPulse" />
 
   <h1>NotchPulse</h1>
 
-  <p>A lightweight, native macOS Dynamic Island for Spotify &amp; AI coding agents (Claude Code / Codex).</p>
+  <p>Minimal native macOS Dynamic Island for Spotify and AI coding agents.</p>
 
   <p>
     <a href="https://github.com/stevia7896/NotchPulse/releases/latest">
-      <img src="https://img.shields.io/github/v/release/stevia7896/NotchPulse?style=flat-square&color=007AFF" alt="Latest Release" />
+      <img src="https://img.shields.io/github/v/release/stevia7896/NotchPulse?style=flat-square&color=007AFF" alt="Release" />
     </a>
-    <img src="https://img.shields.io/badge/macOS-14.0%2B-black?style=flat-square&logo=apple" alt="macOS 14.0+" />
-    <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift" />
+    <img src="https://img.shields.io/badge/macOS-14.0%2B-black?style=flat-square" alt="macOS 14.0+" />
+    <img src="https://img.shields.io/badge/Swift-5.9%2B-F05138?style=flat-square" alt="Swift" />
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT License" />
     </a>
   </p>
+
+  <br />
+  <img src="assets/demo.gif" width="680" alt="NotchPulse Demo" />
 </div>
 
 ---
 
-<!-- =========================================================
-     TODO: 中间内容留给你来写（功能介绍、演示截图/GIF、设计思路等）
-     ========================================================= -->
+## Features
 
-## ✨ 介绍
+- **Spotify**: Compact notch pill with album art and live waveform; hover to expand playback controls and progress bar.
+- **Coding Agents**: Task-completion alerts for Claude Code and Codex in Ghostty with one-click focus.
+- **Native & Lightweight**: Built with SwiftUI and AppKit (~30 MB RAM), stays across all Spaces, and passes clicks through outside the notch so menu bar managers (e.g. Ice) never conflict.
 
-> TODO
+## Install
 
----
+Download `NotchPulse-v1.0.0.dmg` from [Releases](https://github.com/stevia7896/NotchPulse/releases/latest), drag `NotchPulse.app` into `/Applications`, and run once:
 
-## 📦 下载与安装
+```bash
+xattr -cr /Applications/NotchPulse.app
+```
 
-### 方式一：直接下载 Release（推荐）
-
-1. 前往 [**Releases 页面**](https://github.com/stevia7896/NotchPulse/releases/latest) 下载最新的 `NotchPulse-v1.0.0.dmg`（或 `NotchPulse-v1.0.0.zip`）。
-2. 将 `NotchPulse.app` 拖入 `/Applications` 文件夹。
-3. 由于应用使用本地签名（未购买 Apple Developer 证书公证），首次打开前请在终端执行一次去除隔离属性：
-   ```bash
-   xattr -cr /Applications/NotchPulse.app
-   ```
-4. 打开 `NotchPulse.app`，首次控制 Spotify 时点击允许自动化权限即可。
-
-### 方式二：从源码编译（无需 Xcode，仅需 Command Line Tools）
+Or build from source (Command Line Tools only, no Xcode required):
 
 ```bash
 git clone https://github.com/stevia7896/NotchPulse.git
@@ -50,24 +45,14 @@ cd NotchPulse
 open /Applications/NotchPulse.app
 ```
 
----
+## Agent Hooks
 
-## 🔔 接入 Claude Code / Codex 完成提醒（可选）
-
-NotchPulse 监听本地 Unix Socket `/tmp/notchpulse.sock`，在终端发送 JSON 即可触发刘海提醒：
+Install the local socket notifier (`/tmp/notchpulse.sock`) for Claude Code and Codex:
 
 ```bash
 ./scripts/install-hooks.sh
 ```
 
-或者手动触发测试：
+## License
 
-```bash
-"/Users/$USER/Library/Application Support/NotchPulse/notify.sh" claude done "MyProject" "任务已完成"
-```
-
----
-
-## 📄 开源协议
-
-本项目基于 [MIT License](LICENSE) 开源。
+[MIT](LICENSE)
