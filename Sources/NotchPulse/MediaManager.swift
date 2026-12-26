@@ -25,10 +25,20 @@ struct MediaTrack: Equatable {
     }
 }
 
+enum TrackChangeDirection {
+    case next
+    case previous
+}
+
 final class MediaManager: ObservableObject {
     @Published var track = MediaTrack()
     @Published var artwork: NSImage?
     @Published var accentColor: Color = Color(red: 0.90, green: 0.28, blue: 0.31)
+    @Published var trackGeneration: Int = 0
+    @Published var artworkGeneration: Int = 0
+    @Published var lastChangeDirection: TrackChangeDirection = .next
+
+    var onTrackChanged: (() -> Void)?
 
     private var helperProcess: Process?
     private var stdinPipe: Pipe?
@@ -188,7 +198,11 @@ final class MediaManager: ObservableObject {
                 self.optimisticLockUntil = .distantPast
             }
 
-            self.track = MediaTrack(
+            let previousTitle = self.track.title
+            let previousBundle = self.track.bundleId
+            let isTrackChange = !previousTitle.isEmpty && (title != previousTitle || bundleId != previousBundle)
+
+            let nextTrack = MediaTrack(
                 title: title,
                 artist: artist,
                 album: album,
@@ -199,12 +213,23 @@ final class MediaManager: ObservableObject {
                 appName: appName
             )
 
+            if isTrackChange {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.82)) {
+                    self.track = nextTrack
+                    self.trackGeneration += 1
+                }
+                self.onTrackChanged?()
+            } else {
+                self.track = nextTrack
+            }
+
             if let img = decodedArt {
                 self.fallbackIconTask?.cancel()
                 self.lastBundleIdForFallbackIcon = ""
-                self.artwork = img
-                if let c = extractedColor {
-                    withAnimation(.easeInOut(duration: 0.25)) {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                    self.artwork = img
+                    self.artworkGeneration += 1
+                    if let c = extractedColor {
                         self.accentColor = c
                     }
                 }
@@ -222,8 +247,9 @@ final class MediaManager: ObservableObject {
                     self.lastBundleIdForFallbackIcon = targetBundle
                     let icon = NSWorkspace.shared.icon(forFile: appURL.path)
                     let c = Self.extractVibrantColor(from: icon) ?? Color.white
-                    self.artwork = icon
-                    withAnimation(.easeInOut(duration: 0.25)) {
+                    withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                        self.artwork = icon
+                        self.artworkGeneration += 1
                         self.accentColor = c
                     }
                 }
@@ -242,10 +268,12 @@ final class MediaManager: ObservableObject {
     }
 
     func nextTrack() {
+        lastChangeDirection = .next
         sendCommand("next")
     }
 
     func previousTrack() {
+        lastChangeDirection = .previous
         sendCommand("prev")
     }
 

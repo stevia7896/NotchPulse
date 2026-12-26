@@ -19,6 +19,7 @@ final class NotchViewModel: ObservableObject {
     @Published var mode: NotchMode = .idle
     @Published var currentAlert: AgentAlertEvent?
     @Published var isHoveringPill: Bool = false
+    @Published var compactTrackPulse: CGFloat = 0
 
     let media = MediaManager()
     let agentBridge = AgentBridge()
@@ -53,6 +54,10 @@ final class NotchViewModel: ObservableObject {
                 self?.reconcileMode()
             }
             .store(in: &cancellables)
+
+        media.onTrackChanged = { [weak self] in
+            self?.triggerCompactTrackPulse()
+        }
 
         agentBridge.onEvent = { [weak self] event in
             self?.presentAlert(event)
@@ -94,8 +99,8 @@ final class NotchViewModel: ObservableObject {
         case .idle:
             return CGSize(width: notchWidth, height: notchHeight)
         case .compactMusic:
-            // Left cover wing (48) + hardware notch + Right waveform wing (48)
-            return CGSize(width: notchWidth + 96, height: notchHeight)
+            // Left cover wing (48) + hardware notch + Right waveform wing (48) + subtle track-change breath
+            return CGSize(width: notchWidth + 96 + compactTrackPulse, height: notchHeight)
         case .expandedMusic:
             return CGSize(width: 372, height: 158)
         case .agentAlert:
@@ -211,6 +216,19 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
+    /// Subtle iOS Dynamic Island outward breath when skipping tracks while collapsed
+    func triggerCompactTrackPulse() {
+        guard mode == .compactMusic else { return }
+        withAnimation(.spring(response: 0.22, dampingFraction: 0.65)) {
+            compactTrackPulse = 10
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { [weak self] in
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.78)) {
+                self?.compactTrackPulse = 0
+            }
+        }
+    }
+
     private func scheduleVolumeDismiss(after seconds: Double) {
         volumeDismissTask?.cancel()
         let task = DispatchWorkItem { [weak self] in
@@ -244,9 +262,10 @@ final class NotchViewModel: ObservableObject {
         }
     }
 
-    func dismissAlertAndFocusGhostty() {
+    func dismissAlertAndFocusTarget() {
+        let agent = currentAlert?.agent ?? .claude
         dismissAlert()
-        AgentBridge.focusGhostty()
+        AgentBridge.focusApp(for: agent)
     }
 
     func dismissAlert() {
@@ -261,8 +280,8 @@ final class NotchViewModel: ObservableObject {
         presentAlert(
             AgentAlertEvent(
                 agent: agent,
-                title: "\(agent.displayName) 任务已完成",
-                subtitle: "NotchPulse · 点击切回 Ghostty",
+                title: "\(agent.displayName) 已完成",
+                subtitle: "NotchPulse",
                 timestamp: Date()
             )
         )

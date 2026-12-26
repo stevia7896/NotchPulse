@@ -11,13 +11,22 @@ struct AgentAlertEvent: Equatable, Identifiable {
     enum AgentKind: String {
         case claude
         case codex
+        case antigravity
         case generic
 
         var displayName: String {
             switch self {
             case .claude: return "Claude Code"
             case .codex: return "Codex"
+            case .antigravity: return "Antigravity"
             case .generic: return "Agent"
+            }
+        }
+
+        var targetAppLabel: String {
+            switch self {
+            case .antigravity: return "Antigravity"
+            case .claude, .codex, .generic: return "Ghostty"
             }
         }
     }
@@ -104,6 +113,7 @@ final class AgentBridge {
         guard let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
         let agentStr = (obj["agent"] as? String ?? "claude").lowercased()
         let kind: AgentAlertEvent.AgentKind = {
+            if agentStr.contains("antigravity") || agentStr.contains("agy") { return .antigravity }
             if agentStr.contains("codex") { return .codex }
             if agentStr.contains("claude") { return .claude }
             return .generic
@@ -114,21 +124,21 @@ final class AgentBridge {
         let message = (obj["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
 
         let title: String
-        if eventType.contains("wait") || eventType.contains("permission") || eventType.contains("input") {
+        if eventType.contains("wait") || eventType.contains("permission") || eventType.contains("input") || eventType.contains("ask") {
             title = "\(kind.displayName) 等待确认"
         } else {
-            title = "\(kind.displayName) 任务已完成"
+            title = "\(kind.displayName) 已完成"
         }
 
         let subtitle: String
         if !project.isEmpty && !message.isEmpty {
             subtitle = "\(project) · \(message)"
         } else if !project.isEmpty {
-            subtitle = "\(project) · 点击切回 Ghostty"
+            subtitle = project
         } else if !message.isEmpty {
             subtitle = message
         } else {
-            subtitle = "点击切回 Ghostty 查看结果"
+            subtitle = ""
         }
 
         let alert = AgentAlertEvent(
@@ -139,6 +149,31 @@ final class AgentBridge {
         )
         DispatchQueue.main.async { [weak self] in
             self?.onEvent?(alert)
+        }
+    }
+
+    static func focusApp(for agent: AgentAlertEvent.AgentKind) {
+        switch agent {
+        case .antigravity:
+            focusAntigravity()
+        case .claude, .codex, .generic:
+            focusGhostty()
+        }
+    }
+
+    static func focusAntigravity() {
+        let bundleIDs = ["com.google.antigravity", "com.google.antigravity-ide"]
+        for bid in bundleIDs {
+            if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleIdentifier == bid }) {
+                app.activate(options: [.activateAllWindows])
+                return
+            }
+        }
+        for path in ["/Applications/Antigravity.app", "/Applications/Antigravity IDE.app"] {
+            if FileManager.default.fileExists(atPath: path) {
+                NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: NSWorkspace.OpenConfiguration())
+                return
+            }
         }
     }
 

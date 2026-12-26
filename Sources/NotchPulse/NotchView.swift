@@ -174,6 +174,9 @@ struct NotchView: View {
                 Button("测试 Codex 完成提醒") {
                     viewModel.triggerTestAlert(agent: .codex)
                 }
+                Button("测试 Antigravity 完成提醒") {
+                    viewModel.triggerTestAlert(agent: .antigravity)
+                }
                 Divider()
                 Button(viewModel.soundEnabled ? "提示音：开（点击关闭）" : "提示音：关（点击开启）") {
                     viewModel.soundEnabled.toggle()
@@ -284,6 +287,9 @@ struct NotchView: View {
                             .lineLimit(1)
                     }
                 }
+                .id(media.trackGeneration)
+                .transition(trackTextTransition)
+                .clipped()
 
                 Spacer(minLength: 8)
 
@@ -368,12 +374,24 @@ struct NotchView: View {
         }
     }
 
-    // MARK: - Claude Code / Codex Task Complete Alert
+    // MARK: - Claude Code / Codex / Antigravity Task Complete Alert
+    private static let antigravityLogoImage: NSImage? = {
+        if let resPath = Bundle.main.resourcePath {
+            let p = (resPath as NSString).appendingPathComponent("antigravity-logo.png")
+            if let img = NSImage(contentsOfFile: p) { return img }
+        }
+        if FileManager.default.fileExists(atPath: "/Applications/Antigravity.app") {
+            return NSWorkspace.shared.icon(forFile: "/Applications/Antigravity.app")
+        }
+        return nil
+    }()
+
     private func agentAlertView(_ alert: AgentAlertEvent) -> some View {
         let tint: Color = {
             switch alert.agent {
-            case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34) // Official Claude #D97757
-            case .codex: return Color(red: 0.06, green: 0.64, blue: 0.50)  // Official OpenAI #10A37F
+            case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)      // Official Claude #D97757
+            case .codex: return Color(red: 0.06, green: 0.64, blue: 0.50)       // Official OpenAI #10A37F
+            case .antigravity: return Color(red: 0.35, green: 0.62, blue: 0.98) // Antigravity Sky Blue #599EFA
             case .generic: return Color.accentColor
             }
         }()
@@ -383,23 +401,31 @@ struct NotchView: View {
 
             HStack(spacing: 12) {
                 ZStack {
-                    Circle()
-                        .fill(tint.opacity(0.18))
-                        .frame(width: 34, height: 34)
+                    if alert.agent == .antigravity, let agyImg = Self.antigravityLogoImage {
+                        Image(nsImage: agyImg)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(width: 34, height: 34)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    } else {
+                        Circle()
+                            .fill(tint.opacity(0.18))
+                            .frame(width: 34, height: 34)
 
-                    switch alert.agent {
-                    case .claude:
-                        ClaudeLogoShape()
-                            .fill(tint)
-                            .frame(width: 19, height: 19)
-                    case .codex:
-                        OpenAILogoShape()
-                            .fill(Color.white, style: FillStyle(eoFill: true))
-                            .frame(width: 19, height: 19)
-                    case .generic:
-                        Image(systemName: "terminal.fill")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(tint)
+                        switch alert.agent {
+                        case .claude:
+                            ClaudeLogoShape()
+                                .fill(tint)
+                                .frame(width: 19, height: 19)
+                        case .codex:
+                            OpenAILogoShape()
+                                .fill(Color.white, style: FillStyle(eoFill: true))
+                                .frame(width: 19, height: 19)
+                        case .antigravity, .generic:
+                            Image(systemName: "terminal.fill")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundColor(tint)
+                        }
                     }
                 }
 
@@ -409,24 +435,22 @@ struct NotchView: View {
                         .foregroundColor(.white)
                         .lineLimit(1)
 
-                    Text(alert.subtitle)
-                        .font(.system(size: 11.5, weight: .regular))
-                        .foregroundColor(.white.opacity(0.68))
-                        .lineLimit(1)
+                    if !alert.subtitle.isEmpty {
+                        Text(alert.subtitle)
+                            .font(.system(size: 11.5, weight: .regular))
+                            .foregroundColor(.white.opacity(0.62))
+                            .lineLimit(1)
+                    }
                 }
 
                 Spacer(minLength: 6)
 
-                HStack(spacing: 4) {
-                    Image(systemName: "arrow.up.forward.app.fill")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("Ghostty")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                .foregroundColor(.black)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(Capsule().fill(tint))
+                Text("打开")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(.black)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(Capsule().fill(tint))
             }
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
@@ -506,25 +530,44 @@ struct NotchView: View {
         }
     }
 
+    private var trackTextTransition: AnyTransition {
+        let isNext = (media.lastChangeDirection == .next)
+        let inOffset: CGFloat = isNext ? 14 : -14
+        let outOffset: CGFloat = isNext ? -10 : 10
+        return .asymmetric(
+            insertion: .opacity.combined(with: .offset(x: inOffset)),
+            removal: .opacity.combined(with: .offset(x: outOffset))
+        )
+    }
+
     // MARK: - Helpers
     @ViewBuilder
     private func albumArtworkView(size: CGFloat, radius: CGFloat) -> some View {
-        if let nsImage = media.artwork {
-            Image(nsImage: nsImage)
-                .resizable()
-                .aspectRatio(contentMode: .fill)
+        ZStack {
+            if let nsImage = media.artwork {
+                Image(nsImage: nsImage)
+                    .resizable()
+                    .aspectRatio(contentMode: .fill)
+                    .frame(width: size, height: size)
+                    .id(media.artworkGeneration)
+                    .transition(
+                        .asymmetric(
+                            insertion: .opacity.combined(with: .scale(scale: 0.90)),
+                            removal: .opacity
+                        )
+                    )
+            } else {
+                ZStack {
+                    Color.white.opacity(0.12)
+                    Image(systemName: "music.note")
+                        .font(.system(size: size * 0.45, weight: .semibold))
+                        .foregroundColor(media.accentColor)
+                }
                 .frame(width: size, height: size)
-                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
-        } else {
-            ZStack {
-                RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(Color.white.opacity(0.12))
-                Image(systemName: "music.note")
-                    .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundColor(media.accentColor)
             }
-            .frame(width: size, height: size)
         }
+        .frame(width: size, height: size)
+        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
     }
 
     private func controlButton(systemName: String, size: CGFloat, action: @escaping () -> Void) -> some View {
@@ -542,7 +585,7 @@ struct NotchView: View {
     private func handleTap() {
         switch viewModel.mode {
         case .agentAlert:
-            viewModel.dismissAlertAndFocusGhostty()
+            viewModel.dismissAlertAndFocusTarget()
         case .compactMusic:
             withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
                 viewModel.mode = .expandedMusic

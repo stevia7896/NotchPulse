@@ -19,6 +19,9 @@ clang -O2 -fobjc-arc -framework Foundation -dynamiclib \
 if [ -f "$ROOT_DIR/Resources/AppIcon.icns" ]; then
   cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
+if [ -f "$ROOT_DIR/Resources/antigravity-logo.png" ]; then
+  cp "$ROOT_DIR/Resources/antigravity-logo.png" "$APP/Contents/Resources/antigravity-logo.png"
+fi
 
 cat > "$APP/Contents/Info.plist" << 'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -42,9 +45,9 @@ cat > "$APP/Contents/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.2.0</string>
+    <string>1.3.0</string>
     <key>CFBundleVersion</key>
-    <string>3</string>
+    <string>4</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>
