@@ -55,19 +55,17 @@ final class NotchViewModel: ObservableObject {
         let targetScreen = screen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
         guard let s = targetScreen else { return }
 
-        // Menu bar height (e.g. 38pt on 1728x1117 MacBook Pro) so the bar sits flush with the menu bar bottom edge
-        let menuBarHeight = s.frame.maxY - s.visibleFrame.maxY
-
         if s.safeAreaInsets.top > 0,
            let left = s.auxiliaryTopLeftArea,
            let right = s.auxiliaryTopRightArea {
             let physicalWidth = max(160, s.frame.width - left.width - right.width)
-            let flushHeight = max(s.safeAreaInsets.top, menuBarHeight > 0 ? menuBarHeight : 38) + 1.5
+            // Exact physical hardware notch height (32pt on 1728x1117) for the lightest Apple silhouette
+            let physicalHeight = max(28, s.safeAreaInsets.top)
             notchWidth = physicalWidth
-            notchHeight = flushHeight
+            notchHeight = physicalHeight
         } else {
             notchWidth = 186
-            notchHeight = menuBarHeight > 0 ? menuBarHeight : 32
+            notchHeight = 32
         }
     }
 
@@ -77,10 +75,10 @@ final class NotchViewModel: ObservableObject {
         case .idle:
             return CGSize(width: notchWidth, height: notchHeight)
         case .compactMusic:
-            // Left cover wing (48) + hardware notch + Right waveform wing (48)
-            return CGSize(width: notchWidth + 96, height: notchHeight)
+            // Slim wings (34pt each) around the 185pt physical notch for a light, sleek Apple silhouette
+            return CGSize(width: notchWidth + 68, height: notchHeight)
         case .expandedMusic:
-            return CGSize(width: 372, height: 158)
+            return CGSize(width: 352, height: 148)
         case .agentAlert:
             return CGSize(width: 356, height: 82)
         }
