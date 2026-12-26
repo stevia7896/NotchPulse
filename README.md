@@ -25,12 +25,13 @@
 ## Features
 
 - **Spotify**: Compact notch pill with album art and live waveform; hover to expand playback controls and progress bar.
+- **Volume & Brightness HUD**: Smooth real-time system volume, mute, and display brightness bars with drag-to-adjust support.
 - **Coding Agents**: Task-completion alerts for Claude Code and Codex in Ghostty with one-click focus.
 - **Native & Lightweight**: Built with SwiftUI and AppKit (~30 MB RAM), stays across all Spaces, and passes clicks through outside the notch so menu bar managers (e.g. Ice) never conflict.
 
 ## Install
 
-Download `NotchPulse-v1.0.0.dmg` from [Releases](https://github.com/stevia7896/NotchPulse/releases/latest), drag `NotchPulse.app` into `/Applications`, and run once:
+Download the latest `.dmg` from [Releases](https://github.com/stevia7896/NotchPulse/releases/latest), drag `NotchPulse.app` into `/Applications`, and run once:
 
 ```bash
 xattr -cr /Applications/NotchPulse.app

@@ -2,11 +2,17 @@ import AppKit
 import Combine
 import SwiftUI
 
+enum HUDKind: Equatable {
+    case volume
+    case brightness
+}
+
 enum NotchMode: Equatable {
     case idle
     case compactMusic
     case expandedMusic
     case agentAlert
+    case hud(HUDKind)
 }
 
 final class NotchViewModel: ObservableObject {
@@ -16,6 +22,8 @@ final class NotchViewModel: ObservableObject {
 
     let spotify = SpotifyManager()
     let agentBridge = AgentBridge()
+    let volume = VolumeManager()
+    let brightness = BrightnessManager()
 
     // Exact hardware notch geometry (in points)
     @Published var notchWidth: CGFloat = 186
@@ -29,6 +37,7 @@ final class NotchViewModel: ObservableObject {
     private var hoverExpandTask: DispatchWorkItem?
     private var hoverCollapseTask: DispatchWorkItem?
     private var alertDismissTask: DispatchWorkItem?
+    private var volumeDismissTask: DispatchWorkItem?
 
     var soundEnabled: Bool {
         get { UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true }
@@ -49,6 +58,14 @@ final class NotchViewModel: ObservableObject {
             self?.presentAlert(event)
         }
         agentBridge.start()
+
+        volume.onVolumeChanged = { [weak self] _, _ in
+            self?.presentHUD(.volume)
+        }
+
+        brightness.onBrightnessChanged = { [weak self] _ in
+            self?.presentHUD(.brightness)
+        }
     }
 
     func updateNotchGeometry(for screen: NSScreen? = nil) {
@@ -83,6 +100,8 @@ final class NotchViewModel: ObservableObject {
             return CGSize(width: 372, height: 158)
         case .agentAlert:
             return CGSize(width: 356, height: 82)
+        case .hud:
+            return CGSize(width: 296, height: 74)
         }
     }
 
@@ -105,6 +124,10 @@ final class NotchViewModel: ObservableObject {
                     mode = .agentAlert
                 }
             }
+            return
+        }
+
+        if case .hud = mode {
             return
         }
 
@@ -133,8 +156,9 @@ final class NotchViewModel: ObservableObject {
         hoverCollapseTask?.cancel()
 
         if hovering {
-            // Pause alert auto-dismiss while hovering
+            // Pause alert/volume auto-dismiss while hovering
             alertDismissTask?.cancel()
+            volumeDismissTask?.cancel()
 
             if mode == .compactMusic {
                 let task = DispatchWorkItem { [weak self] in
@@ -147,7 +171,11 @@ final class NotchViewModel: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: task)
             }
         } else {
-            if mode == .expandedMusic {
+            if case .hud = mode {
+            return
+        }
+
+        if mode == .expandedMusic {
                 let task = DispatchWorkItem { [weak self] in
                     guard let self, !self.isHoveringPill, self.mode == .expandedMusic else { return }
                     withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
@@ -158,8 +186,45 @@ final class NotchViewModel: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: task)
             } else if mode == .agentAlert {
                 scheduleAlertDismiss(after: 2.2)
+            } else if case .hud = mode {
+                scheduleVolumeDismiss(after: 0.9)
             }
         }
+    }
+
+    func presentHUD(_ kind: HUDKind) {
+        volumeDismissTask?.cancel()
+        if mode != .hud(kind) {
+            withAnimation(.spring(response: 0.34, dampingFraction: 0.80)) {
+                mode = .hud(kind)
+            }
+        }
+        if !isHoveringPill {
+            scheduleVolumeDismiss(after: 1.45)
+        }
+    }
+
+    func openMusicFromHUD() {
+        volumeDismissTask?.cancel()
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
+            mode = .expandedMusic
+        }
+    }
+
+    private func scheduleVolumeDismiss(after seconds: Double) {
+        volumeDismissTask?.cancel()
+        let task = DispatchWorkItem { [weak self] in
+            guard let self, case .hud = self.mode else { return }
+            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                if self.currentAlert != nil {
+                    self.mode = .agentAlert
+                } else {
+                    self.mode = self.spotify.track.hasTrack ? .compactMusic : .idle
+                }
+            }
+        }
+        volumeDismissTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: task)
     }
 
     func presentAlert(_ event: AgentAlertEvent) {

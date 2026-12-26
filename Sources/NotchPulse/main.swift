@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
 
-        let hostingView = NSHostingView(rootView: NotchView(viewModel: viewModel, spotify: viewModel.spotify))
+        let hostingView = NSHostingView(rootView: NotchView(viewModel: viewModel, spotify: viewModel.spotify, volume: viewModel.volume, brightness: viewModel.brightness))
         hostingView.frame = NSRect(origin: .zero, size: frame.size)
         hostingView.autoresizingMask = [.width, .height]
         hostingView.wantsLayer = true

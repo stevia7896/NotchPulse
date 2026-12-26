@@ -95,6 +95,8 @@ struct AudioWaveformView: View {
 struct NotchView: View {
     @ObservedObject var viewModel: NotchViewModel
     @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var volume: VolumeManager
+    @ObservedObject var brightness: BrightnessManager
 
     @State private var isHoveringProgress = false
 
@@ -107,6 +109,14 @@ struct NotchView: View {
         case .idle, .compactMusic: return 11
         case .expandedMusic: return 24
         case .agentAlert: return 20
+        case .hud: return 18
+        }
+    }
+
+    private var hasBorderHighlight: Bool {
+        switch viewModel.mode {
+        case .expandedMusic, .agentAlert, .hud: return true
+        case .idle, .compactMusic: return false
         }
     }
 
@@ -142,7 +152,7 @@ struct NotchView: View {
                     bottomCornerRadius: bottomCornerRadius
                 )
                 .stroke(
-                    Color.white.opacity((viewModel.mode == .expandedMusic || viewModel.mode == .agentAlert) ? 0.10 : 0.0),
+                    Color.white.opacity(hasBorderHighlight ? 0.10 : 0.0),
                     lineWidth: 0.5
                 )
             )
@@ -211,6 +221,15 @@ struct NotchView: View {
                         )
                     )
             }
+
+        case .hud(let kind):
+            systemHUDView(kind: kind)
+                .transition(
+                    .asymmetric(
+                        insertion: .opacity.animation(.easeOut(duration: 0.14).delay(0.03)),
+                        removal: .opacity.animation(.easeIn(duration: 0.08))
+                    )
+                )
         }
     }
 
@@ -412,6 +431,79 @@ struct NotchView: View {
         }
     }
 
+    // MARK: - Dynamic Volume & Brightness HUD
+    private func systemHUDView(kind: HUDKind) -> some View {
+        let isVolume = (kind == .volume)
+        let isMuted = isVolume && volume.isMuted
+        let level = isVolume ? (isMuted ? 0.0 : Double(volume.volume)) : Double(brightness.brightness)
+        let pct = Int((level * 100.0).rounded())
+
+        let iconName: String = {
+            if isVolume {
+                if isMuted || level <= 0.001 { return "speaker.slash.fill" }
+                if level < 0.34 { return "speaker.wave.1.fill" }
+                if level < 0.67 { return "speaker.wave.2.fill" }
+                return "speaker.wave.3.fill"
+            } else {
+                return level < 0.45 ? "sun.min.fill" : "sun.max.fill"
+            }
+        }()
+
+        let accentColor: Color = {
+            if isMuted { return Color(red: 0.94, green: 0.38, blue: 0.36) }
+            if !isVolume { return Color(red: 1.0, green: 0.86, blue: 0.44) } // Warm sun gold
+            return .white
+        }()
+
+        return VStack(spacing: 0) {
+            Spacer().frame(height: max(28, viewModel.notchHeight - 6))
+
+            HStack(spacing: 12) {
+                Image(systemName: iconName)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(accentColor)
+                    .contentTransition(.symbolEffect(.replace))
+                    .frame(width: 22, alignment: .center)
+
+                GeometryReader { geo in
+                    ZStack(alignment: .leading) {
+                        Capsule()
+                            .fill(Color.white.opacity(0.18))
+                            .frame(height: 6)
+
+                        Capsule()
+                            .fill(accentColor)
+                            .frame(width: max(level > 0 ? 6 : 0, geo.size.width * CGFloat(level)), height: 6)
+                            .animation(.spring(response: 0.22, dampingFraction: 0.82), value: level)
+                    }
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
+                    .gesture(
+                        DragGesture(minimumDistance: 0)
+                            .onChanged { value in
+                                let ratio = Float(min(max(value.location.x / max(geo.size.width, 1), 0), 1))
+                                if isVolume {
+                                    volume.setVolume(ratio)
+                                    viewModel.presentHUD(.volume)
+                                } else {
+                                    brightness.setBrightness(ratio)
+                                    viewModel.presentHUD(.brightness)
+                                }
+                            }
+                    )
+                }
+                .frame(height: 18)
+
+                Text(isMuted ? "Mute" : "\(pct)%")
+                    .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                    .foregroundColor(isMuted ? accentColor : .white.opacity(0.75))
+                    .frame(width: 34, alignment: .trailing)
+            }
+            .padding(.horizontal, 18)
+            .padding(.bottom, 12)
+        }
+    }
+
     // MARK: - Helpers
     @ViewBuilder
     private func albumArtworkView(size: CGFloat, radius: CGFloat) -> some View {
@@ -450,8 +542,12 @@ struct NotchView: View {
         case .agentAlert:
             viewModel.dismissAlertAndFocusGhostty()
         case .compactMusic:
-            withAnimation(.spring(response: 0.42, dampingFraction: 0.78)) {
+            withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
                 viewModel.mode = .expandedMusic
+            }
+        case .hud:
+            if spotify.track.hasTrack {
+                viewModel.openMusicFromHUD()
             }
         case .idle, .expandedMusic:
             break
