@@ -11,6 +11,11 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/NotchPulse "$APP/Contents/MacOS/NotchPulse"
 
+# Compile universal MediaRemote bridge dylib (loaded via /usr/bin/perl on macOS 15.4+)
+clang -O2 -fobjc-arc -framework Foundation -dynamiclib \
+  "$ROOT_DIR/Sources/MediaBridge/MediaBridge.m" \
+  -o "$APP/Contents/Resources/libMediaBridge.dylib"
+
 if [ -f "$ROOT_DIR/Resources/AppIcon.icns" ]; then
   cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP/Contents/Resources/AppIcon.icns"
 fi
@@ -37,9 +42,9 @@ cat > "$APP/Contents/Info.plist" << 'EOF'
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.1.0</string>
+    <string>1.2.0</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>LSUIElement</key>

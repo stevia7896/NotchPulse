@@ -94,7 +94,7 @@ struct AudioWaveformView: View {
 
 struct NotchView: View {
     @ObservedObject var viewModel: NotchViewModel
-    @ObservedObject var spotify: SpotifyManager
+    @ObservedObject var media: MediaManager
     @ObservedObject var volume: VolumeManager
     @ObservedObject var brightness: BrightnessManager
 
@@ -161,8 +161,8 @@ struct NotchView: View {
                 handleTap()
             }
             .contextMenu {
-                Button("打开 Spotify") {
-                    spotify.openSpotify()
+                Button(media.track.appName.isEmpty ? "打开播放应用" : "打开 \(media.track.appName)") {
+                    media.openPlayingApp()
                 }
                 Button("打开 Ghostty") {
                     AgentBridge.focusGhostty()
@@ -249,8 +249,8 @@ struct NotchView: View {
             // Right wing: Animated audio waveform bars
             HStack {
                 AudioWaveformView(
-                    isPlaying: spotify.track.isPlaying,
-                    color: spotify.accentColor,
+                    isPlaying: media.track.isPlaying,
+                    color: media.accentColor,
                     barCount: 4,
                     maxHeight: 15,
                     barWidth: 2.6,
@@ -261,7 +261,7 @@ struct NotchView: View {
         }
     }
 
-    // MARK: - Expanded Spotify Player
+    // MARK: - Expanded Universal Media Player
     private var expandedMusicView: some View {
         VStack(spacing: 12) {
             // Top safe space under physical notch
@@ -269,25 +269,27 @@ struct NotchView: View {
 
             HStack(spacing: 13) {
                 albumArtworkView(size: 56, radius: 12)
-                    .onTapGesture { spotify.openSpotify() }
+                    .onTapGesture { media.openPlayingApp() }
 
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(spotify.track.title.isEmpty ? "Spotify" : spotify.track.title)
+                    Text(media.track.title.isEmpty ? "Now Playing" : media.track.title)
                         .font(.system(size: 13.5, weight: .semibold))
                         .foregroundColor(.white)
                         .lineLimit(1)
 
-                    Text(spotify.track.artist)
-                        .font(.system(size: 12, weight: .regular))
-                        .foregroundColor(.white.opacity(0.65))
-                        .lineLimit(1)
+                    if !media.track.displaySubtitle.isEmpty {
+                        Text(media.track.displaySubtitle)
+                            .font(.system(size: 12, weight: .regular))
+                            .foregroundColor(.white.opacity(0.65))
+                            .lineLimit(1)
+                    }
                 }
 
                 Spacer(minLength: 8)
 
                 AudioWaveformView(
-                    isPlaying: spotify.track.isPlaying,
-                    color: spotify.accentColor,
+                    isPlaying: media.track.isPlaying,
+                    color: media.accentColor,
                     barCount: 4,
                     maxHeight: 16,
                     barWidth: 2.8,
@@ -301,16 +303,16 @@ struct NotchView: View {
             // Transport controls
             HStack(spacing: 32) {
                 controlButton(systemName: "backward.fill", size: 15) {
-                    spotify.previousTrack()
+                    media.previousTrack()
                 }
                 controlButton(
-                    systemName: spotify.track.isPlaying ? "pause.fill" : "play.fill",
+                    systemName: media.track.isPlaying ? "pause.fill" : "play.fill",
                     size: 20
                 ) {
-                    spotify.togglePlayPause()
+                    media.togglePlayPause()
                 }
                 controlButton(systemName: "forward.fill", size: 15) {
-                    spotify.nextTrack()
+                    media.nextTrack()
                 }
             }
             .padding(.bottom, 2)
@@ -320,11 +322,11 @@ struct NotchView: View {
     }
 
     private var progressBarView: some View {
-        let duration = max(spotify.track.duration, 1)
-        let progress = min(max(spotify.track.position / duration, 0), 1)
+        let duration = max(media.track.duration, 1)
+        let progress = min(max(media.track.position / duration, 0), 1)
 
         return HStack(spacing: 8) {
-            Text(formatTime(spotify.track.position))
+            Text(formatTime(media.track.position))
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .foregroundColor(.white.opacity(0.5))
                 .frame(width: 30, alignment: .trailing)
@@ -338,7 +340,7 @@ struct NotchView: View {
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [spotify.accentColor.opacity(0.85), spotify.accentColor],
+                                colors: [media.accentColor.opacity(0.85), media.accentColor],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
@@ -352,14 +354,14 @@ struct NotchView: View {
                     DragGesture(minimumDistance: 0)
                         .onEnded { value in
                             let ratio = min(max(value.location.x / max(geo.size.width, 1), 0), 1)
-                            spotify.seek(to: ratio * duration)
+                            media.seek(to: ratio * duration)
                         }
                 )
             }
             .frame(height: 12)
             .animation(.easeOut(duration: 0.15), value: isHoveringProgress)
 
-            Text(formatTime(spotify.track.duration))
+            Text(formatTime(media.track.duration))
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .foregroundColor(.white.opacity(0.5))
                 .frame(width: 30, alignment: .leading)
@@ -507,7 +509,7 @@ struct NotchView: View {
     // MARK: - Helpers
     @ViewBuilder
     private func albumArtworkView(size: CGFloat, radius: CGFloat) -> some View {
-        if let nsImage = spotify.artwork {
+        if let nsImage = media.artwork {
             Image(nsImage: nsImage)
                 .resizable()
                 .aspectRatio(contentMode: .fill)
@@ -519,7 +521,7 @@ struct NotchView: View {
                     .fill(Color.white.opacity(0.12))
                 Image(systemName: "music.note")
                     .font(.system(size: size * 0.45, weight: .semibold))
-                    .foregroundColor(spotify.accentColor)
+                    .foregroundColor(media.accentColor)
             }
             .frame(width: size, height: size)
         }
@@ -546,7 +548,7 @@ struct NotchView: View {
                 viewModel.mode = .expandedMusic
             }
         case .hud:
-            if spotify.track.hasTrack {
+            if media.track.hasTrack {
                 viewModel.openMusicFromHUD()
             }
         case .idle, .expandedMusic:

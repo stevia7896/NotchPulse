@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.ignoresMouseEvents = true
         panel.hidesOnDeactivate = false
 
-        let hostingView = NSHostingView(rootView: NotchView(viewModel: viewModel, spotify: viewModel.spotify, volume: viewModel.volume, brightness: viewModel.brightness))
+        let hostingView = NSHostingView(rootView: NotchView(viewModel: viewModel, media: viewModel.media, volume: viewModel.volume, brightness: viewModel.brightness))
         hostingView.frame = NSRect(origin: .zero, size: frame.size)
         hostingView.autoresizingMask = [.width, .height]
         hostingView.wantsLayer = true
@@ -77,6 +77,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        viewModel?.media.stopBridge()
         viewModel?.agentBridge.stop()
         if let m = globalMouseMonitor { NSEvent.removeMonitor(m) }
         if let m = localMouseMonitor { NSEvent.removeMonitor(m) }

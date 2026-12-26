@@ -20,7 +20,7 @@ final class NotchViewModel: ObservableObject {
     @Published var currentAlert: AgentAlertEvent?
     @Published var isHoveringPill: Bool = false
 
-    let spotify = SpotifyManager()
+    let media = MediaManager()
     let agentBridge = AgentBridge()
     let volume = VolumeManager()
     let brightness = BrightnessManager()
@@ -47,7 +47,7 @@ final class NotchViewModel: ObservableObject {
     init() {
         updateNotchGeometry()
 
-        spotify.$track
+        media.$track
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.reconcileMode()
@@ -132,7 +132,7 @@ final class NotchViewModel: ObservableObject {
         }
 
         if mode == .expandedMusic {
-            if !spotify.track.hasTrack {
+            if !media.track.hasTrack {
                 withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
                     mode = .idle
                 }
@@ -140,7 +140,7 @@ final class NotchViewModel: ObservableObject {
             return
         }
 
-        let target: NotchMode = spotify.track.hasTrack ? .compactMusic : .idle
+        let target: NotchMode = media.track.hasTrack ? .compactMusic : .idle
         if mode != target {
             withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
                 mode = target
@@ -179,7 +179,7 @@ final class NotchViewModel: ObservableObject {
                 let task = DispatchWorkItem { [weak self] in
                     guard let self, !self.isHoveringPill, self.mode == .expandedMusic else { return }
                     withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
-                        self.mode = self.spotify.track.hasTrack ? .compactMusic : .idle
+                        self.mode = self.media.track.hasTrack ? .compactMusic : .idle
                     }
                 }
                 hoverCollapseTask = task
@@ -219,7 +219,7 @@ final class NotchViewModel: ObservableObject {
                 if self.currentAlert != nil {
                     self.mode = .agentAlert
                 } else {
-                    self.mode = self.spotify.track.hasTrack ? .compactMusic : .idle
+                    self.mode = self.media.track.hasTrack ? .compactMusic : .idle
                 }
             }
         }
@@ -253,7 +253,7 @@ final class NotchViewModel: ObservableObject {
         alertDismissTask?.cancel()
         currentAlert = nil
         withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
-            mode = spotify.track.hasTrack ? .compactMusic : .idle
+            mode = media.track.hasTrack ? .compactMusic : .idle
         }
     }
 
