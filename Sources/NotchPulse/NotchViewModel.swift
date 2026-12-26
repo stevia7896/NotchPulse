@@ -1,0 +1,214 @@
+import AppKit
+import Combine
+import SwiftUI
+
+enum NotchMode: Equatable {
+    case idle
+    case compactMusic
+    case expandedMusic
+    case agentAlert
+}
+
+final class NotchViewModel: ObservableObject {
+    @Published var mode: NotchMode = .idle
+    @Published var currentAlert: AgentAlertEvent?
+    @Published var isHoveringPill: Bool = false
+
+    let spotify = SpotifyManager()
+    let agentBridge = AgentBridge()
+
+    // Exact hardware notch geometry (in points)
+    @Published var notchWidth: CGFloat = 186
+    @Published var notchHeight: CGFloat = 32
+
+    // Canvas size (max expanded envelope)
+    let canvasWidth: CGFloat = 420
+    let canvasHeight: CGFloat = 190
+
+    private var cancellables = Set<AnyCancellable>()
+    private var hoverExpandTask: DispatchWorkItem?
+    private var hoverCollapseTask: DispatchWorkItem?
+    private var alertDismissTask: DispatchWorkItem?
+
+    var soundEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: "soundEnabled") as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: "soundEnabled") }
+    }
+
+    init() {
+        updateNotchGeometry()
+
+        spotify.$track
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.reconcileMode()
+            }
+            .store(in: &cancellables)
+
+        agentBridge.onEvent = { [weak self] event in
+            self?.presentAlert(event)
+        }
+        agentBridge.start()
+    }
+
+    func updateNotchGeometry(for screen: NSScreen? = nil) {
+        let targetScreen = screen ?? NSScreen.screens.first(where: { $0.safeAreaInsets.top > 0 }) ?? NSScreen.main
+        guard let s = targetScreen else { return }
+
+        // Menu bar height (e.g. 38pt on 1728x1117 MacBook Pro) so the bar sits flush with the menu bar bottom edge
+        let menuBarHeight = s.frame.maxY - s.visibleFrame.maxY
+
+        if s.safeAreaInsets.top > 0,
+           let left = s.auxiliaryTopLeftArea,
+           let right = s.auxiliaryTopRightArea {
+            let physicalWidth = max(160, s.frame.width - left.width - right.width)
+            let flushHeight = max(s.safeAreaInsets.top, menuBarHeight > 0 ? menuBarHeight : 38) + 1.5
+            notchWidth = physicalWidth
+            notchHeight = flushHeight
+        } else {
+            notchWidth = 186
+            notchHeight = menuBarHeight > 0 ? menuBarHeight : 32
+        }
+    }
+
+    /// Current visible pill size (including the top concave ears width padding)
+    var currentPillSize: CGSize {
+        switch mode {
+        case .idle:
+            return CGSize(width: notchWidth, height: notchHeight)
+        case .compactMusic:
+            // Left cover wing (48) + hardware notch + Right waveform wing (48)
+            return CGSize(width: notchWidth + 96, height: notchHeight)
+        case .expandedMusic:
+            return CGSize(width: 372, height: 158)
+        case .agentAlert:
+            return CGSize(width: 356, height: 82)
+        }
+    }
+
+    /// Hit-test rect inside the canvas (in AppKit bottom-left window coordinates).
+    /// Extends past canvasHeight (+12pt) so pushing the cursor to the top screen edge always hits!
+    var hitRectInWindow: CGRect {
+        let size = currentPillSize
+        let hitW = size.width + (mode == .idle ? 14 : 24)
+        let bottomPad: CGFloat = (mode == .expandedMusic) ? 10 : 8
+        let hitH = size.height + bottomPad + 12
+        let x = (canvasWidth - hitW) / 2.0
+        let y = canvasHeight - (size.height + bottomPad)
+        return CGRect(x: x, y: y, width: hitW, height: hitH)
+    }
+
+    func reconcileMode() {
+        if currentAlert != nil {
+            if mode != .agentAlert {
+                withAnimation(.spring(response: 0.40, dampingFraction: 0.78)) {
+                    mode = .agentAlert
+                }
+            }
+            return
+        }
+
+        if mode == .expandedMusic {
+            if !spotify.track.hasTrack {
+                withAnimation(.spring(response: 0.34, dampingFraction: 0.86)) {
+                    mode = .idle
+                }
+            }
+            return
+        }
+
+        let target: NotchMode = spotify.track.hasTrack ? .compactMusic : .idle
+        if mode != target {
+            withAnimation(.spring(response: 0.42, dampingFraction: 0.80)) {
+                mode = target
+            }
+        }
+    }
+
+    func setHovering(_ hovering: Bool) {
+        guard hovering != isHoveringPill else { return }
+        isHoveringPill = hovering
+
+        hoverExpandTask?.cancel()
+        hoverCollapseTask?.cancel()
+
+        if hovering {
+            // Pause alert auto-dismiss while hovering
+            alertDismissTask?.cancel()
+
+            if mode == .compactMusic {
+                let task = DispatchWorkItem { [weak self] in
+                    guard let self, self.isHoveringPill, self.mode == .compactMusic else { return }
+                    withAnimation(.spring(response: 0.36, dampingFraction: 0.80)) {
+                        self.mode = .expandedMusic
+                    }
+                }
+                hoverExpandTask = task
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: task)
+            }
+        } else {
+            if mode == .expandedMusic {
+                let task = DispatchWorkItem { [weak self] in
+                    guard let self, !self.isHoveringPill, self.mode == .expandedMusic else { return }
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+                        self.mode = self.spotify.track.hasTrack ? .compactMusic : .idle
+                    }
+                }
+                hoverCollapseTask = task
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.16, execute: task)
+            } else if mode == .agentAlert {
+                scheduleAlertDismiss(after: 2.2)
+            }
+        }
+    }
+
+    func presentAlert(_ event: AgentAlertEvent) {
+        alertDismissTask?.cancel()
+        currentAlert = event
+
+        if soundEnabled {
+            NSSound(named: NSSound.Name("Glass"))?.play()
+        }
+
+        withAnimation(.spring(response: 0.40, dampingFraction: 0.76)) {
+            mode = .agentAlert
+        }
+
+        if !isHoveringPill {
+            scheduleAlertDismiss(after: 6.5)
+        }
+    }
+
+    func dismissAlertAndFocusGhostty() {
+        dismissAlert()
+        AgentBridge.focusGhostty()
+    }
+
+    func dismissAlert() {
+        alertDismissTask?.cancel()
+        currentAlert = nil
+        withAnimation(.spring(response: 0.36, dampingFraction: 0.84)) {
+            mode = spotify.track.hasTrack ? .compactMusic : .idle
+        }
+    }
+
+    func triggerTestAlert(agent: AgentAlertEvent.AgentKind = .claude) {
+        presentAlert(
+            AgentAlertEvent(
+                agent: agent,
+                title: "\(agent.displayName) 任务已完成",
+                subtitle: "NotchPulse · 点击切回 Ghostty",
+                timestamp: Date()
+            )
+        )
+    }
+
+    private func scheduleAlertDismiss(after seconds: Double) {
+        alertDismissTask?.cancel()
+        let task = DispatchWorkItem { [weak self] in
+            self?.dismissAlert()
+        }
+        alertDismissTask = task
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: task)
+    }
+}
