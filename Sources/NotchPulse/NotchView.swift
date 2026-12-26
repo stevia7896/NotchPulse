@@ -99,14 +99,14 @@ struct NotchView: View {
     @State private var isHoveringProgress = false
 
     private var topEarRadius: CGFloat {
-        7
+        10
     }
 
     private var bottomCornerRadius: CGFloat {
         switch viewModel.mode {
-        case .idle, .compactMusic: return 10
-        case .expandedMusic: return 22
-        case .agentAlert: return 18
+        case .idle, .compactMusic: return 11
+        case .expandedMusic: return 24
+        case .agentAlert: return 20
         }
     }
 
@@ -219,9 +219,9 @@ struct NotchView: View {
         HStack(spacing: 0) {
             // Left wing: Spotify album cover
             HStack {
-                albumArtworkView(size: 18, radius: 4.5)
+                albumArtworkView(size: 22, radius: 5.5)
             }
-            .frame(width: 34, height: viewModel.notchHeight)
+            .frame(width: 48, height: viewModel.notchHeight)
 
             // Center spacer matching the physical camera notch
             Spacer()
@@ -233,12 +233,12 @@ struct NotchView: View {
                     isPlaying: spotify.track.isPlaying,
                     color: spotify.accentColor,
                     barCount: 4,
-                    maxHeight: 12,
-                    barWidth: 2.2,
-                    spacing: 1.9
+                    maxHeight: 15,
+                    barWidth: 2.6,
+                    spacing: 2.3
                 )
             }
-            .frame(width: 34, height: viewModel.notchHeight)
+            .frame(width: 48, height: viewModel.notchHeight)
         }
     }
 
