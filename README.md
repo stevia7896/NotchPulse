@@ -3,7 +3,7 @@
 
   <h1>NotchPulse</h1>
 
-  <p>Minimal native macOS Dynamic Island for Spotify and AI coding agents.</p>
+  <p>Minimal native macOS Dynamic Island.</p>
 
   <p>
     <a href="https://github.com/stevia7896/NotchPulse/releases/latest">
