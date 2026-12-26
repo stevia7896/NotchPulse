@@ -17,7 +17,7 @@
   </p>
 
   <br />
-  <img src="assets/demo-v2.gif" width="680" alt="NotchPulse Demo" />
+  <img src="assets/demo-v3.gif" width="720" alt="NotchPulse Demo" />
 </div>
 
 ---
