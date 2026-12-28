@@ -128,8 +128,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let insidePill = viewModel.hitRectInWindow.contains(localPoint)
 
-        // Only capture mouse events when pointer is inside the visible pill AND pill is interactive
-        let shouldCapture = insidePill && (viewModel.mode != .idle)
+        // Keep capturing mouse events while scrubbing a slider even if cursor drifts outside the pill
+        let shouldCapture = viewModel.isScrubbing || (insidePill && (viewModel.mode != .idle))
         if panel.ignoresMouseEvents == shouldCapture {
             panel.ignoresMouseEvents = !shouldCapture
         }

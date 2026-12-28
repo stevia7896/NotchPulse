@@ -47,19 +47,22 @@ final class MediaManager: ObservableObject {
     private var positionTimer: Timer?
     private var optimisticLockUntil: Date = .distantPast
     private var optimisticIsPlaying: Bool = false
+    private var seekLockUntil: Date = .distantPast
+    private var optimisticSeekPosition: Double = 0
     private var lastBundleIdForFallbackIcon: String = ""
     private var fallbackIconTask: DispatchWorkItem?
     private var emptyTrackTask: DispatchWorkItem?
     private var isStopping = false
+    var isScrubbing: Bool = false
 
     init() {
         startBridge()
 
-        // Smooth 0.5s progress interpolation while playing
-        positionTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
+        // Smooth 0.1s progress interpolation while playing (paused during manual scrubbing)
+        positionTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if self.track.isPlaying && self.track.duration > 0 {
-                let next = min(self.track.position + 0.5, self.track.duration)
+            if self.track.isPlaying && !self.isScrubbing && self.track.duration > 0 {
+                let next = min(self.track.position + 0.1, self.track.duration)
                 if next != self.track.position {
                     self.track.position = next
                 }
@@ -202,12 +205,26 @@ final class MediaManager: ObservableObject {
             let previousBundle = self.track.bundleId
             let isTrackChange = !previousTitle.isEmpty && (title != previousTitle || bundleId != previousBundle)
 
+            let seekLocked = !isTrackChange && (self.isScrubbing || Date() < self.seekLockUntil)
+            let resolvedPosition: Double
+            if seekLocked {
+                // Release early once MediaRemote confirms the seek target
+                if !self.isScrubbing && abs(elapsed - self.optimisticSeekPosition) < 1.5 {
+                    self.seekLockUntil = .distantPast
+                    resolvedPosition = elapsed
+                } else {
+                    resolvedPosition = self.isScrubbing ? self.track.position : self.optimisticSeekPosition
+                }
+            } else {
+                resolvedPosition = elapsed
+            }
+
             let nextTrack = MediaTrack(
                 title: title,
                 artist: artist,
                 album: album,
                 duration: duration,
-                position: elapsed,
+                position: resolvedPosition,
                 isPlaying: resolvedPlaying,
                 bundleId: bundleId,
                 appName: appName
@@ -278,8 +295,13 @@ final class MediaManager: ObservableObject {
     }
 
     func seek(to seconds: Double) {
-        track.position = seconds
-        sendCommand("seek \(seconds)")
+        let clamped = min(max(seconds, 0), max(track.duration, 0))
+        optimisticSeekPosition = clamped
+        seekLockUntil = Date().addingTimeInterval(0.85)
+        withAnimation(.spring(response: 0.28, dampingFraction: 0.84)) {
+            track.position = clamped
+        }
+        sendCommand("seek \(clamped)")
     }
 
     func openPlayingApp() {

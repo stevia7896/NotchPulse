@@ -20,6 +20,7 @@ final class NotchViewModel: ObservableObject {
     @Published var currentAlert: AgentAlertEvent?
     @Published var isHoveringPill: Bool = false
     @Published var compactTrackPulse: CGFloat = 0
+    @Published var isScrubbing: Bool = false
 
     let media = MediaManager()
     let agentBridge = AgentBridge()
@@ -176,11 +177,10 @@ final class NotchViewModel: ObservableObject {
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.04, execute: task)
             }
         } else {
-            if case .hud = mode {
-            return
-        }
+            // Do not collapse while the user is actively scrubbing a slider
+            if isScrubbing { return }
 
-        if mode == .expandedMusic {
+            if mode == .expandedMusic {
                 let task = DispatchWorkItem { [weak self] in
                     guard let self, !self.isHoveringPill, self.mode == .expandedMusic else { return }
                     withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
@@ -206,6 +206,29 @@ final class NotchViewModel: ObservableObject {
         }
         if !isHoveringPill {
             scheduleVolumeDismiss(after: 1.45)
+        }
+    }
+
+    func setScrubbing(_ scrubbing: Bool) {
+        guard scrubbing != isScrubbing else { return }
+        isScrubbing = scrubbing
+        media.isScrubbing = scrubbing
+        if scrubbing {
+            hoverCollapseTask?.cancel()
+            volumeDismissTask?.cancel()
+        } else if !isHoveringPill {
+            if mode == .expandedMusic {
+                let task = DispatchWorkItem { [weak self] in
+                    guard let self, !self.isHoveringPill, !self.isScrubbing, self.mode == .expandedMusic else { return }
+                    withAnimation(.spring(response: 0.30, dampingFraction: 0.86)) {
+                        self.mode = self.media.track.hasTrack ? .compactMusic : .idle
+                    }
+                }
+                hoverCollapseTask = task
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.22, execute: task)
+            } else if case .hud = mode {
+                scheduleVolumeDismiss(after: 1.0)
+            }
         }
     }
 

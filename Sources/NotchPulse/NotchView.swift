@@ -99,6 +99,9 @@ struct NotchView: View {
     @ObservedObject var brightness: BrightnessManager
 
     @State private var isHoveringProgress = false
+    @State private var isDraggingProgress = false
+    @State private var dragProgress: Double?
+    @State private var isDraggingHUD = false
 
     private var topEarRadius: CGFloat {
         10
@@ -329,48 +332,96 @@ struct NotchView: View {
 
     private var progressBarView: some View {
         let duration = max(media.track.duration, 1)
-        let progress = min(max(media.track.position / duration, 0), 1)
+        let displayedProgress = dragProgress ?? min(max(media.track.position / duration, 0), 1)
+        let displayedSeconds = displayedProgress * duration
+        let barHeight: CGFloat = isDraggingProgress ? 7.5 : (isHoveringProgress ? 5.8 : 4.0)
+        let showThumb = isHoveringProgress || isDraggingProgress
 
         return HStack(spacing: 8) {
-            Text(formatTime(media.track.position))
-                .font(.system(size: 10, weight: .medium).monospacedDigit())
-                .foregroundColor(.white.opacity(0.5))
-                .frame(width: 30, alignment: .trailing)
+            Text(formatTime(displayedSeconds))
+                .font(.system(size: 10, weight: isDraggingProgress ? .semibold : .medium).monospacedDigit())
+                .foregroundColor(isDraggingProgress ? .white : .white.opacity(0.5))
+                .frame(width: 32, alignment: .trailing)
+                .scaleEffect(isDraggingProgress ? 1.05 : 1.0)
+                .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isDraggingProgress)
 
             GeometryReader { geo in
+                let totalW = max(geo.size.width, 1)
+                let fillW = max(barHeight, totalW * CGFloat(displayedProgress))
+
                 ZStack(alignment: .leading) {
                     Capsule()
-                        .fill(Color.white.opacity(0.16))
-                        .frame(height: isHoveringProgress ? 5.5 : 3.8)
+                        .fill(Color.white.opacity(isDraggingProgress ? 0.24 : 0.16))
+                        .frame(height: barHeight)
 
                     Capsule()
                         .fill(
                             LinearGradient(
-                                colors: [media.accentColor.opacity(0.85), media.accentColor],
+                                colors: [
+                                    media.accentColor.opacity(isDraggingProgress ? 1.0 : 0.85),
+                                    isDraggingProgress ? Color.white.opacity(0.95) : media.accentColor
+                                ],
                                 startPoint: .leading,
                                 endPoint: .trailing
                             )
                         )
-                        .frame(width: max(4, geo.size.width * progress), height: isHoveringProgress ? 5.5 : 3.8)
+                        .frame(width: fillW, height: barHeight)
+
+                    // Sleek tactile thumb dot that pops in smoothly on hover / scrub
+                    Circle()
+                        .fill(Color.white)
+                        .frame(width: isDraggingProgress ? 11.5 : 9.5, height: isDraggingProgress ? 11.5 : 9.5)
+                        .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                        .scaleEffect(showThumb ? 1.0 : 0.2)
+                        .opacity(showThumb ? 1.0 : 0.0)
+                        .offset(x: min(max(fillW - (isDraggingProgress ? 5.75 : 4.75), 0), max(totalW - 11.5, 0)))
                 }
                 .frame(maxHeight: .infinity)
                 .contentShape(Rectangle())
-                .onHover { isHoveringProgress = $0 }
+                .onHover { hovering in
+                    withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                        isHoveringProgress = hovering
+                    }
+                }
                 .gesture(
                     DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            let ratio = min(max(value.location.x / totalW, 0), 1)
+                            if !isDraggingProgress {
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.78)) {
+                                    isDraggingProgress = true
+                                }
+                                viewModel.setScrubbing(true)
+                            }
+                            withAnimation(.interactiveSpring(response: 0.12, dampingFraction: 0.88)) {
+                                dragProgress = ratio
+                            }
+                        }
                         .onEnded { value in
-                            let ratio = min(max(value.location.x / max(geo.size.width, 1), 0), 1)
+                            let ratio = min(max(value.location.x / totalW, 0), 1)
                             media.seek(to: ratio * duration)
+                            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
+                                dragProgress = nil
+                                isDraggingProgress = false
+                            }
+                            viewModel.setScrubbing(false)
                         }
                 )
+                .animation(
+                    isDraggingProgress
+                        ? .interactiveSpring(response: 0.12, dampingFraction: 0.88)
+                        : .linear(duration: 0.12),
+                    value: displayedProgress
+                )
             }
-            .frame(height: 12)
-            .animation(.easeOut(duration: 0.15), value: isHoveringProgress)
+            .frame(height: 16)
+            .animation(.spring(response: 0.24, dampingFraction: 0.78), value: isHoveringProgress)
+            .animation(.spring(response: 0.24, dampingFraction: 0.78), value: isDraggingProgress)
 
             Text(formatTime(media.track.duration))
                 .font(.system(size: 10, weight: .medium).monospacedDigit())
                 .foregroundColor(.white.opacity(0.5))
-                .frame(width: 30, alignment: .leading)
+                .frame(width: 32, alignment: .leading)
         }
     }
 
@@ -492,21 +543,33 @@ struct NotchView: View {
                     .frame(width: 22, alignment: .center)
 
                 GeometryReader { geo in
+                    let hudBarH: CGFloat = isDraggingHUD ? 8.5 : 6.0
                     ZStack(alignment: .leading) {
                         Capsule()
-                            .fill(Color.white.opacity(0.18))
-                            .frame(height: 6)
+                            .fill(Color.white.opacity(isDraggingHUD ? 0.24 : 0.18))
+                            .frame(height: hudBarH)
 
                         Capsule()
                             .fill(accentColor)
-                            .frame(width: max(level > 0 ? 6 : 0, geo.size.width * CGFloat(level)), height: 6)
-                            .animation(.spring(response: 0.22, dampingFraction: 0.82), value: level)
+                            .frame(width: max(level > 0 ? hudBarH : 0, geo.size.width * CGFloat(level)), height: hudBarH)
+                            .animation(
+                                isDraggingHUD
+                                    ? .interactiveSpring(response: 0.12, dampingFraction: 0.88)
+                                    : .spring(response: 0.22, dampingFraction: 0.82),
+                                value: level
+                            )
                     }
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
                     .gesture(
                         DragGesture(minimumDistance: 0)
                             .onChanged { value in
+                                if !isDraggingHUD {
+                                    withAnimation(.spring(response: 0.22, dampingFraction: 0.78)) {
+                                        isDraggingHUD = true
+                                    }
+                                    viewModel.setScrubbing(true)
+                                }
                                 let ratio = Float(min(max(value.location.x / max(geo.size.width, 1), 0), 1))
                                 if isVolume {
                                     volume.setVolume(ratio)
@@ -516,7 +579,14 @@ struct NotchView: View {
                                     viewModel.presentHUD(.brightness)
                                 }
                             }
+                            .onEnded { _ in
+                                withAnimation(.spring(response: 0.24, dampingFraction: 0.80)) {
+                                    isDraggingHUD = false
+                                }
+                                viewModel.setScrubbing(false)
+                            }
                     )
+                    .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isDraggingHUD)
                 }
                 .frame(height: 18)
 
