@@ -95,6 +95,7 @@ struct AudioWaveformView: View {
 struct NotchView: View {
     @ObservedObject var viewModel: NotchViewModel
     @ObservedObject var media: MediaManager
+    @ObservedObject var mediaKeys: MediaKeyInterceptor
     @ObservedObject var volume: VolumeManager
     @ObservedObject var brightness: BrightnessManager
 
@@ -181,6 +182,14 @@ struct NotchView: View {
                     viewModel.triggerTestAlert(agent: .antigravity)
                 }
                 Divider()
+                if mediaKeys.isActive {
+                    Button("Spotify 键盘切歌修复：已启用") {}
+                        .disabled(true)
+                } else {
+                    Button("开启 Spotify 键盘切歌修复（需辅助功能权限）") {
+                        mediaKeys.openAccessibilitySettings()
+                    }
+                }
                 Button(viewModel.soundEnabled ? "提示音：开（点击关闭）" : "提示音：关（点击开启）") {
                     viewModel.soundEnabled.toggle()
                 }

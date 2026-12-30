@@ -53,6 +53,7 @@ final class MediaManager: ObservableObject {
     private var fallbackIconTask: DispatchWorkItem?
     private var emptyTrackTask: DispatchWorkItem?
     private var isStopping = false
+    private let spotifyScriptQueue = DispatchQueue(label: "com.notchpulse.spotify.control", qos: .userInitiated)
     var isScrubbing: Bool = false
 
     init() {
@@ -284,12 +285,32 @@ final class MediaManager: ObservableObject {
         sendCommand("playpause")
     }
 
+    func skipSpotifyViaAppleScript(_ direction: TrackChangeDirection) {
+        let cmd = (direction == .next) ? "next track" : "previous track"
+        DispatchQueue.main.async { [weak self] in
+            self?.lastChangeDirection = direction
+        }
+        spotifyScriptQueue.async {
+            let src = "tell application \"Spotify\" to \(cmd)"
+            var err: NSDictionary?
+            NSAppleScript(source: src)?.executeAndReturnError(&err)
+        }
+    }
+
     func nextTrack() {
+        if track.bundleId == "com.spotify.client" {
+            skipSpotifyViaAppleScript(.next)
+            return
+        }
         lastChangeDirection = .next
         sendCommand("next")
     }
 
     func previousTrack() {
+        if track.bundleId == "com.spotify.client" {
+            skipSpotifyViaAppleScript(.previous)
+            return
+        }
         lastChangeDirection = .previous
         sendCommand("prev")
     }

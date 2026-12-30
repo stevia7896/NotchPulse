@@ -23,6 +23,7 @@ final class NotchViewModel: ObservableObject {
     @Published var isScrubbing: Bool = false
 
     let media = MediaManager()
+    let mediaKeys = MediaKeyInterceptor()
     let agentBridge = AgentBridge()
     let volume = VolumeManager()
     let brightness = BrightnessManager()
@@ -51,10 +52,17 @@ final class NotchViewModel: ObservableObject {
 
         media.$track
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.reconcileMode()
+            .sink { [weak self] track in
+                guard let self else { return }
+                self.mediaKeys.isSpotifyActive = (track.bundleId == "com.spotify.client")
+                self.reconcileMode()
             }
             .store(in: &cancellables)
+
+        mediaKeys.onSpotifySkip = { [weak self] direction in
+            self?.media.skipSpotifyViaAppleScript(direction)
+        }
+        mediaKeys.start(promptIfNeeded: true)
 
         media.onTrackChanged = { [weak self] in
             self?.triggerCompactTrackPulse()
