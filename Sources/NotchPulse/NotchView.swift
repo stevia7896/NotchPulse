@@ -497,19 +497,10 @@ struct NotchView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(alert.title)
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(.white)
-                        .lineLimit(1)
-
-                    if !alert.subtitle.isEmpty {
-                        Text(alert.subtitle)
-                            .font(.system(size: 11.5, weight: .regular))
-                            .foregroundColor(.white.opacity(0.62))
-                            .lineLimit(1)
-                    }
-                }
+                Text(alert.title)
+                    .font(.system(size: 13.5, weight: .semibold))
+                    .foregroundColor(.white)
+                    .lineLimit(1)
 
                 Spacer(minLength: 6)
 

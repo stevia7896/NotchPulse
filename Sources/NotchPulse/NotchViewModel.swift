@@ -316,7 +316,7 @@ final class NotchViewModel: ObservableObject {
             AgentAlertEvent(
                 agent: agent,
                 title: "\(agent.displayName) 已完成",
-                subtitle: "NotchPulse",
+                subtitle: "",
                 timestamp: Date()
             )
         )
