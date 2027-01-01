@@ -271,3 +271,42 @@ struct OpenAILogoShape: Shape {
         return p
     }
 }
+
+struct GrokLogoShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 24.0
+        let ox = rect.minX + (rect.width - 24.0 * scale) / 2.0
+        let oy = rect.minY + (rect.height - 24.0 * scale) / 2.0
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: ox + x * scale, y: oy + y * scale)
+        }
+        var p = Path()
+        p.move(to: pt(9.2700, 15.2900))
+        p.addLine(to: pt(17.2480, 9.3930))
+        p.addCurve(to: pt(18.3850, 9.6650), control1: pt(17.6390, 9.1030), control2: pt(18.1980, 9.2160))
+        p.addCurve(to: pt(16.9750, 16.8340), control1: pt(19.3650, 12.0340), control2: pt(18.9270, 14.8800))
+        p.addCurve(to: pt(9.8260, 18.2400), control1: pt(15.0240, 18.7880), control2: pt(12.3080, 19.2160))
+        p.addLine(to: pt(7.1150, 19.4970))
+        p.addCurve(to: pt(18.6770, 18.5440), control1: pt(11.0040, 22.1580), control2: pt(15.7260, 21.5000))
+        p.addCurve(to: pt(21.0650, 10.1240), control1: pt(21.0180, 16.2000), control2: pt(21.7430, 13.0050))
+        p.addLine(to: pt(21.0710, 10.1310))
+        p.addCurve(to: pt(23.8210, 0.7480), control1: pt(20.0880, 5.8990), control2: pt(21.3130, 4.2070))
+        p.addCurve(to: pt(24.0000, 0.5000), control1: pt(23.8810, 0.6660), control2: pt(23.9410, 0.5840))
+        p.addLine(to: pt(20.6990, 3.8050))
+        p.addLine(to: pt(20.6990, 3.7950))
+        p.addLine(to: pt(9.2670, 15.2920))
+        p.closeSubpath()
+        p.move(to: pt(7.6230, 16.7230))
+        p.addCurve(to: pt(7.6940, 7.5390), control1: pt(4.8310, 14.0530), control2: pt(5.3130, 9.9220))
+        p.addCurve(to: pt(14.8600, 6.1140), control1: pt(9.4550, 5.7760), control2: pt(12.3410, 5.0560))
+        p.addLine(to: pt(17.5650, 4.8640))
+        p.addCurve(to: pt(15.7360, 3.8640), control1: pt(17.0028, 4.4504), control2: pt(16.3876, 4.1141))
+        p.addCurve(to: pt(5.9840, 5.8300), control1: pt(12.3863, 2.4930), control2: pt(8.5409, 3.2682))
+        p.addCurve(to: pt(4.0220, 15.5940), control1: pt(3.4510, 8.3660), control2: pt(2.6540, 12.2660))
+        p.addCurve(to: pt(1.6820, 21.6160), control1: pt(5.0440, 18.0810), control2: pt(3.3690, 19.8400))
+        p.addCurve(to: pt(0.0000, 23.5410), control1: pt(1.0830, 22.2460), control2: pt(0.4830, 22.8750))
+        p.addLine(to: pt(7.6200, 16.7260))
+        p.closeSubpath()
+        return p
+    }
+}

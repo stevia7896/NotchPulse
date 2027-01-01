@@ -7,10 +7,26 @@ struct AgentAlertEvent: Equatable, Identifiable {
     let title: String
     let subtitle: String
     let timestamp: Date
+    let targetApp: String
+
+    init(
+        agent: AgentKind,
+        title: String,
+        subtitle: String,
+        timestamp: Date,
+        targetApp: String = ""
+    ) {
+        self.agent = agent
+        self.title = title
+        self.subtitle = subtitle
+        self.timestamp = timestamp
+        self.targetApp = targetApp
+    }
 
     enum AgentKind: String {
         case claude
         case codex
+        case grok
         case antigravity
         case generic
 
@@ -18,6 +34,7 @@ struct AgentAlertEvent: Equatable, Identifiable {
             switch self {
             case .claude: return "Claude Code"
             case .codex: return "Codex"
+            case .grok: return "Grok Build"
             case .antigravity: return "Antigravity"
             case .generic: return "Agent"
             }
@@ -26,6 +43,7 @@ struct AgentAlertEvent: Equatable, Identifiable {
         var targetAppLabel: String {
             switch self {
             case .antigravity: return "Antigravity"
+            case .grok: return "Grok Build"
             case .claude, .codex, .generic: return "Ghostty"
             }
         }
@@ -114,6 +132,7 @@ final class AgentBridge {
         let agentStr = (obj["agent"] as? String ?? "claude").lowercased()
         let kind: AgentAlertEvent.AgentKind = {
             if agentStr.contains("antigravity") || agentStr.contains("agy") { return .antigravity }
+            if agentStr.contains("grok") { return .grok }
             if agentStr.contains("codex") { return .codex }
             if agentStr.contains("claude") { return .claude }
             return .generic
@@ -122,9 +141,10 @@ final class AgentBridge {
         let eventType = (obj["event"] as? String ?? "done").lowercased()
         let project = (obj["project"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let message = (obj["message"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let targetApp = (obj["target"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
 
         let title: String
-        if eventType.contains("wait") || eventType.contains("permission") || eventType.contains("input") || eventType.contains("ask") {
+        if eventType.contains("wait") || eventType.contains("permission") || eventType.contains("input") || eventType.contains("ask") || eventType.contains("approval") {
             title = "\(kind.displayName) 等待确认"
         } else {
             title = "\(kind.displayName) 已完成"
@@ -145,19 +165,43 @@ final class AgentBridge {
             agent: kind,
             title: title,
             subtitle: subtitle,
-            timestamp: Date()
+            timestamp: Date(),
+            targetApp: targetApp
         )
         DispatchQueue.main.async { [weak self] in
             self?.onEvent?(alert)
         }
     }
 
-    static func focusApp(for agent: AgentAlertEvent.AgentKind) {
-        switch agent {
+    static func focusApp(for alert: AgentAlertEvent) {
+        if alert.targetApp == "ghostty" {
+            focusGhostty()
+            return
+        }
+        if alert.targetApp == "grok-build" {
+            focusGrokBuild()
+            return
+        }
+        switch alert.agent {
         case .antigravity:
             focusAntigravity()
+        case .grok:
+            focusGrokBuild()
         case .claude, .codex, .generic:
             focusGhostty()
+        }
+    }
+
+    static func focusGrokBuild() {
+        let appPath = "/Applications/Grok Build.app"
+        // Match by bundleURL path rather than bundle ID because Grok Build shares Cursor's bundle ID.
+        if let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == appPath }) {
+            app.activate(options: [.activateAllWindows])
+            return
+        }
+        let appURL = URL(fileURLWithPath: appPath)
+        if FileManager.default.fileExists(atPath: appURL.path) {
+            NSWorkspace.shared.openApplication(at: appURL, configuration: NSWorkspace.OpenConfiguration())
         }
     }
 

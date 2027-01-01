@@ -178,6 +178,9 @@ struct NotchView: View {
                 Button("测试 Codex 完成提醒") {
                     viewModel.triggerTestAlert(agent: .codex)
                 }
+                Button("测试 Grok Build 完成提醒") {
+                    viewModel.triggerTestAlert(agent: .grok)
+                }
                 Button("测试 Antigravity 完成提醒") {
                     viewModel.triggerTestAlert(agent: .antigravity)
                 }
@@ -451,6 +454,7 @@ struct NotchView: View {
             switch alert.agent {
             case .claude: return Color(red: 0.85, green: 0.47, blue: 0.34)      // Official Claude #D97757
             case .codex: return Color(red: 0.06, green: 0.64, blue: 0.50)       // Official OpenAI #10A37F
+            case .grok: return Color(red: 0.90, green: 0.92, blue: 0.96)        // Grok crisp monochrome silver-white
             case .antigravity: return Color(red: 0.35, green: 0.62, blue: 0.98) // Antigravity Sky Blue #599EFA
             case .generic: return Color.accentColor
             }
@@ -479,6 +483,10 @@ struct NotchView: View {
                                 .frame(width: 19, height: 19)
                         case .codex:
                             OpenAILogoShape()
+                                .fill(Color.white, style: FillStyle(eoFill: true))
+                                .frame(width: 19, height: 19)
+                        case .grok:
+                            GrokLogoShape()
                                 .fill(Color.white, style: FillStyle(eoFill: true))
                                 .frame(width: 19, height: 19)
                         case .antigravity, .generic:

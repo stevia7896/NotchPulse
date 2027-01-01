@@ -294,9 +294,13 @@ final class NotchViewModel: ObservableObject {
     }
 
     func dismissAlertAndFocusTarget() {
-        let agent = currentAlert?.agent ?? .claude
+        let alert = currentAlert
         dismissAlert()
-        AgentBridge.focusApp(for: agent)
+        if let alert {
+            AgentBridge.focusApp(for: alert)
+        } else {
+            AgentBridge.focusGhostty()
+        }
     }
 
     func dismissAlert() {
